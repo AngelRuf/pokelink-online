@@ -1,0 +1,14 @@
+# PokéLink Online · Licencias y dependencias
+
+| Componente | Evidencia y decisión |
+| --- | --- |
+| Quetzal Online | El árbol de `main` muestra el script y dos README, sin licencia explícita visible. Mantenerlo como referencia de auditoría. Antes de integrar, traducir o redistribuir su código, solicitar autorización escrita que cubra esas actividades y confirmar el alcance de contribuciones o material preexistente. [Árbol](https://github.com/OneLostGamer/Quetzal-Online) · [Licencias en GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository) |
+| mGBA | MPL-2.0 según su repositorio. Candidato para reutilizar y modificar respetando términos y avisos. [LICENSE](https://github.com/mgba-emu/mgba/blob/master/LICENSE) |
+| mGBA-wasm | El README declara MPL-2.0 para SDK y shim, y `package.json` coincide. Confirmar avisos y procedencia por archivo en el commit que se incorpore. [README](https://github.com/wasm-gaming/mGBA-wasm#license) · [Manifiesto](https://github.com/wasm-gaming/mGBA-wasm/blob/main/package.json) |
+| engine-specs | El SDK lo declara y lo incorpora a la distribución generada. Revisar versión resuelta, licencia y avisos en el lockfile antes de distribuir. [Lockfile](https://github.com/wasm-gaming/mGBA-wasm/blob/main/package-lock.json) |
+| Toolchain y dependencias | El build web usa Emscripten/CMake, librería estática mGBA y TypeScript. Inventariar lo efectivamente incluido en el artefacto, además de las dependencias de desarrollo. El README de mGBA identifica inih, LZMA SDK, MurmurHash3, getopt para MSVC y SQLite como dependencias o componentes de terceros. Su inclusión efectiva depende de la compilación. [Build del port](https://github.com/wasm-gaming/mGBA-wasm/blob/main/scripts/build-mgba.sh) · [Créditos de mGBA](https://github.com/mgba-emu/mgba#copyright) |
+| ROM, BIOS, partidas y arte | Usar archivos aportados localmente por cada jugador en las pruebas y diseño de importación. Mantener ROM, BIOS y SAV fuera de Git, paquetes, relay, telemetría, cachés compartidas y ejemplos públicos. Usar arte original en la interfaz. |
+
+Al distribuir WASM u otro ejecutable cubierto por MPL-2.0, proporcionar los avisos aplicables e indicar cómo obtener su código fuente cubierto, incluidas las modificaciones. Mantener el código propio separado por archivos cuando sea posible. Preparar el inventario definitivo contra el build fijado, con la versión de cada dependencia y la fuente que corresponde a ese binario. [Texto de MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/).
+
+El README de Quetzal Online acredita a PK-GBA Multiplayer como antecedente. Su mención no establece permisos sobre el script actual. Una implementación independiente debe partir del código permitido de mGBA y la documentación del hardware, con trazabilidad de sus fuentes. [Créditos de Quetzal Online](https://github.com/OneLostGamer/Quetzal-Online#credits).

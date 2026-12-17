@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121b16">
+  <title>PokéLink Online</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a href="#main" class="skip">Ir al contenido</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="#inicio"><img src="/icon.svg" alt="" width="36" height="36"><span>PokéLink <small>ONLINE</small></span></a>
+      <nav aria-label="Principal"><a href="#inicio">Inicio</a><a href="#sala">Salas</a><a href="#partidas">Partidas</a></nav>
+      <button id="settings-open" class="quiet" type="button" aria-label="Configurar controles" title="Configurar controles">⚙</button>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <section class="hero" id="inicio">
+      <div class="scene" aria-hidden="true"><canvas id="landscape" width="340" height="180"></canvas></div>
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> EMULADOR GBA EN EL NAVEGADOR</p>
+        <h1>PokéLink <em>Online.</em></h1>
+        <p>Carga tu juego de Game Boy Advance y reúne a tu compañero en una sala privada.</p>
+        <a class="button primary" href="#juego">Cargar juego <span aria-hidden="true">↓</span></a>
+      </div>
+    </section>
+    <div class="workspace">
+      <section class="panel" id="juego" aria-labelledby="juego-heading">
+        <div class="section-head"><div><h2 id="juego-heading">Tu consola</h2><p>La ROM y la partida se leen en tu dispositivo.</p></div><span id="engine-indicator" class="tag">Comprobando motor</span></div>
+        <div id="stage" class="stage" tabindex="-1">
+          <div id="placeholder"><img src="/icon.svg" alt="" width="52" height="52"><strong id="stage-title">Carga un juego para empezar</strong><span>Archivos .gba de hasta 32 MiB</span></div>
+          <canvas id="screen" width="240" height="160" aria-label="Pantalla del juego" hidden></canvas>
+        </div>
+        <div class="toolbar">
+          <label class="button primary file-button">Seleccionar ROM<input id="rom" type="file" accept=".gba"></label>
+          <label class="button secondary file-button">Importar SAV<input id="sav" type="file" accept=".sav,.srm"></label>
+          <button id="play" class="button secondary" type="button" disabled>Jugar</button>
+          <button id="fullscreen" class="button ghost" type="button" disabled aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
+        </div>
+        <p id="game-status" class="status" role="status"></p>
+        <div id="game-actions" class="toolbar" hidden>
+          <button id="pause" class="button secondary" type="button">Pausar</button>
+          <button id="speed" class="button secondary" type="button" aria-pressed="false">Velocidad ×2</button>
+          <button id="export" class="button secondary" type="button">Exportar SAV</button>
+          <button id="stop" class="button ghost" type="button">Cerrar juego</button>
+        </div>
+        <div id="touch" class="touch" hidden aria-label="Controles táctiles">
+          <div class="directions">
+            <button data-key="up" aria-label="Arriba">▲</button><button data-key="left" aria-label="Izquierda">◀</button><button data-key="down" aria-label="Abajo">▼</button><button data-key="right" aria-label="Derecha">▶</button>
+          </div>
+          <div class="middle"><button data-key="select">SELECT</button><button data-key="start">START</button></div>
+          <div class="actions"><button data-key="l">L</button><button data-key="r">R</button><button data-key="b">B</button><button data-key="a">A</button></div>
+        </div>
+      </section>
+      <section class="panel room" id="sala" aria-labelledby="room-heading">
+        <div class="section-head"><div><h2 id="room-heading">Sala privada</h2><p>Dos jugadores por invitación.</p></div><span class="room-mark" aria-hidden="true">⟷</span></div>
+        <div id="room-entry">
+          <button id="create" class="button primary wide" type="button">Crear sala</button>
+          <form id="join-form">
+            <label for="invite">Código de invitación</label>
+            <div class="join"><input id="invite" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escribe el código" required><button class="button secondary">Unirme</button></div>
+          </form>
+        </div>
+        <div id="room-details" hidden>
+          <div class="invite-card"><div><span>CÓDIGO DE SALA</span><strong id="room-code"></strong></div><button id="copy" class="button secondary" type="button">Copiar enlace</button></div>
+          <ul class="players"><li><i></i><span>Anfitrión</span><strong id="host-status"></strong></li><li><i></i><span>Invitado</span><strong id="guest-status"></strong></li></ul>
+          <p id="room-meta" class="status"></p><button id="leave" class="button secondary" type="button">Salir de la sala</button>
+          <div class="toolbar">
+            <button id="share-video" class="button secondary" type="button" disabled>Compartir mi pantalla</button>
+            <button id="view-video" class="button secondary" type="button" hidden>Ver pantalla del compañero</button>
+            <button id="hide-video" class="button ghost" type="button" hidden>Cerrar video</button>
+          </div>
+          <video id="remote-video" autoplay muted playsinline controls hidden aria-label="Consola del compañero"></video>
+          <p id="video-status" class="status" role="status"></p>
+        </div>
+        <p id="room-status" class="status" role="status"></p>
+        <aside class="notice"><strong>Enlace Mplayer pendiente</strong><p>La sala comprueba la ROM de ambos jugadores. El enlace cooperativo del juego todavía requiere un adaptador de emulación.</p></aside>
+      </section>
+    </div>
+    <section class="panel saves" id="partidas" aria-labelledby="saves-heading">
+      <div class="section-head"><div><h2 id="saves-heading">Mis partidas</h2><p>Guardados de batería almacenados en este navegador.</p></div></div>
+      <ul id="save-list" class="save-list"></ul>
+      <p id="save-status" class="status" role="status"></p>
+    </section>
+  </main>
+  <footer class="wrap footer"><span>PokéLink Online</span><span>Proyecto de aficionados · Emulación con mGBA</span></footer>
+  <dialog id="settings">
+    <form method="dialog"><div class="section-head"><h2>Controles</h2><button class="button ghost" aria-label="Cerrar configuración">✕</button></div></form>
+    <p>Selecciona un control y presiona la tecla que quieres usar.</p>
+    <div id="bindings"></div>
+    <p id="binding-status" class="status" role="status"></p>
+    <button id="reset-bindings" class="button secondary" type="button">Restaurar teclas</button>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,7 @@
+node_modules/
+*.gba
+*.sav
+*.srm
+*.bios
+.env
+.vercel/
