@@ -14,6 +14,8 @@ Abrir [http://localhost:3000](http://localhost:3000). La página y las salas arr
 
 ## Núcleo para jugar individualmente
 
+El build de Vercel prepara mGBA automáticamente con `scripts/build-engine.sh`. El script usa revisiones fijas del shim, el núcleo y Emscripten. Antes de copiar el resultado a `public/engine/`, instancia el binario y comprueba la API que usa el navegador. En Linux también puedes ejecutar el mismo comando para preparar el motor localmente.
+
 1. Compilar el repositorio [wasm-gaming/mGBA-wasm](https://github.com/wasm-gaming/mGBA-wasm) con su script de WASM a partir de una revisión fijada y con sus dependencias de compilación. Su build oficial genera `dist/mgba/mgba.js` y `dist/mgba/mgba.wasm`. Partir de la revisión documentada en [la auditoría](docs/TECHNICAL_ANALYSIS.md) y registrar el commit exacto.
 2. Colocar los dos artefactos juntos en `public/engine/`. La página usa directamente los símbolos del shim, un cargador clásico que define `createMgbaModule` y el binario correspondiente. Servir ambos desde el mismo origen.
 3. Recargar y comprobar que aparece **Motor mGBA**. Seleccionar un archivo `.gba`, importar opcionalmente un `.sav` y pulsar **Jugar**. La comprobación de recursos solo verifica que estén publicados. Una prueba jugada sigue siendo necesaria para confirmar compatibilidad.
@@ -35,7 +37,7 @@ La conexión usa STUN por defecto. Para redes que bloquean la conexión directa,
 
 1. Importa este proyecto de Git en Vercel o vincula la carpeta con la CLI `npx vercel`. Usa el directorio raíz del proyecto y el preset **Other**. `vercel.json` sirve la interfaz desde `public` y enruta las solicitudes a la función `api/rooms.mjs` de Node.
 2. En **Storage / Marketplace**, conecta **Upstash Redis** y asigna `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` al entorno que vayas a desplegar. Si administras esas variables manualmente, hazlo en el panel y usa [.env.example](.env.example) como referencia de nombres. Reinicia el despliegue tras cambiar las variables. Las salas usan Redis con caducidad y actualizaciones atómicas. Localmente se usa memoria y no se necesita Upstash.
-3. Para habilitar el juego, incluye los artefactos `public/engine/mgba.js` y `public/engine/mgba.wasm` y conserva los avisos y el acceso al código fuente de mGBA indicados más arriba. Sin esos artefactos el sitio muestra **Motor pendiente**.
+3. El comando configurado en `vercel.json` compila y publica `public/engine/mgba.js`, `public/engine/mgba.wasm` y los avisos de licencia. Si el proyecto tenía un Build Command personalizado, desactiva ese override o usa `bash scripts/build-engine.sh`. El registro debe terminar con **mGBA WASM validado** antes de que el despliegue quede listo.
 4. Ejecuta `npm test` antes de publicar. Después de publicar, abre el dominio HTTPS en dos navegadores, usa una ROM idéntica en ambos, prueba creación e ingreso a la sala, juega individualmente y abre el video. Repite en PC y Android desde redes distintas. El flujo de despliegue está preparado y todavía requiere validación con un proyecto Vercel y Redis reales.
 
 ### Despliegue alternativo con Docker

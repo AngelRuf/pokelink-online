@@ -2,6 +2,13 @@ const API = ['load', 'unload', 'platform', 'run_frame', 'video_ptr', 'video_widt
   'framerate_micro', 'audio_available', 'sample_rate', 'read_audio', 'set_keys', 'sram_save', 'sram_ptr', 'sram_load'];
 let factory;
 
+export function assertEngineInterface(core) {
+  if (API.some(name => typeof core['_mgbawasm_' + name] !== 'function') ||
+      typeof core._malloc !== 'function' || typeof core._free !== 'function' || !core.HEAPU8) {
+    throw new Error('El motor instalado no tiene la interfaz mGBA WASM requerida.');
+  }
+}
+
 export async function engineAvailable() {
   try {
     const results = await Promise.all(['mgba.js', 'mgba.wasm'].map(name => fetch('/engine/' + name, { method: 'HEAD' })));
@@ -27,10 +34,7 @@ async function loadFactory() {
 export async function openEmulator({ canvas, rom, audio, buttons, reportError }) {
   const createModule = await loadFactory();
   const core = await createModule({ locateFile: name => '/engine/' + name });
-  if (API.some(name => typeof core['_mgbawasm_' + name] !== 'function') ||
-      typeof core._malloc !== 'function' || typeof core._free !== 'function' || !core.HEAPU8) {
-    throw new Error('El motor instalado no tiene la interfaz mGBA WASM requerida.');
-  }
+  assertEngineInterface(core);
   const run = (name, ...args) => core['_mgbawasm_' + name](...args);
   function withBytes(bytes, action) {
     const ptr = core._malloc(bytes.length);

@@ -13,6 +13,7 @@ const types = new Map([
   ['/manifest.webmanifest','application/manifest+json'], ['/icon.svg','image/svg+xml'],
   ['/icon-192.png','image/png'], ['/icon-512.png','image/png'],
   ['/engine/mgba.js','text/javascript; charset=utf-8'], ['/engine/mgba.wasm','application/wasm'],
+  ['/engine/LICENSE.txt','text/plain; charset=utf-8'],
 ]);
 
 function json(res, status, data) {
