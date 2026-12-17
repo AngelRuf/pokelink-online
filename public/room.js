@@ -15,9 +15,12 @@ export function configureRoom(getRom, setStatus, video) {
     $('room-code').textContent = data.code;
     $('host-status').textContent = data.role === 'HOST' ? 'Tú · conectado' : 'Conectado';
     $('guest-status').textContent = data.role === 'JOIN' ? 'Tú · conectado' : data.guest ? 'Conectado' : 'Esperando';
-    $('room-meta').textContent = (data.matchingRom ? 'ROM idéntica en ambos equipos' : 'Esperando compañero') + (rtt ? ' · Servidor ' + rtt + ' ms' : '');
+    $('room-meta').textContent = (data.matchingRom ? 'Ambos en esta sala · ROM idéntica' : 'Esperando compañero') + (rtt ? ' · Servidor ' + rtt + ' ms' : '');
     $('room-entry').hidden = true;
     $('room-details').hidden = false;
+    $('companion-screen').hidden = false;
+    $('sharing').hidden = false;
+    $('screens').classList.add('has-companion');
   }
   function clearRoom() {
     clearTimeout(timer);
@@ -25,6 +28,9 @@ export function configureRoom(getRom, setStatus, video) {
     session = null;
     $('room-entry').hidden = false;
     $('room-details').hidden = true;
+    $('companion-screen').hidden = true;
+    $('sharing').hidden = true;
+    $('screens').classList.remove('has-companion');
   }
   function videoChannel(current, peerId) {
     if (!peerId) return null;
@@ -42,6 +48,14 @@ export function configureRoom(getRom, setStatus, video) {
         if (session !== current) return Promise.reject(new Error('La sala cambió.'));
         return request(path, {
           method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(message),
+        });
+      },
+      frame(id, jpeg) {
+        if (session !== current) return Promise.reject(new Error('La sala cambió.'));
+        const query = path + '?frame=' + encodeURIComponent(id);
+        if (!jpeg) return request(query, { headers });
+        return request(query, {
+          method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ jpeg }),
         });
       },
     };
@@ -66,7 +80,6 @@ export function configureRoom(getRom, setStatus, video) {
         return;
       }
       current.connectionLost = true;
-      video.update(null, null);
       $('host-status').textContent = 'Sin confirmar';
       $('guest-status').textContent = 'Sin confirmar';
       $('room-meta').textContent = '';
@@ -132,6 +145,10 @@ export function configureRoom(getRom, setStatus, video) {
   };
   window.addEventListener('pagehide', event => { if (!event.persisted) void leave(); });
   const invite = new URL(location.href).searchParams.get('sala');
-  if (invite && /^[a-f0-9]{12}$/i.test(invite)) $('invite').value = invite.toUpperCase();
+  if (invite && /^[a-f0-9]{12}$/i.test(invite)) {
+    $('invite').value = invite.toUpperCase();
+    $('create').hidden = true;
+    $('join-form').querySelector('button').textContent = 'Unirme a la sala invitada';
+  }
   return { leave };
 }

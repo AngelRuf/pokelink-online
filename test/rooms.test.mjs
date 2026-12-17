@@ -96,3 +96,29 @@ test('video negotiation stays inside the room and stale stops preserve new offer
   await request(path, { method: 'PATCH', token: host.token, signal: { type: 'stop', id: replacement.id } });
   assert.equal((await request(path + '?video=1', { token: guest.token })).offer, null);
 });
+
+test('preview frames are available only to the invited viewer while sharing', async t => {
+  const { request } = await fixture(t);
+  const hash = 'd'.repeat(64);
+  const host = await request('', { method: 'POST', hash });
+  const path = '/' + host.code;
+  const guest = await request(path + '/join', { method: 'POST', hash });
+  const a = await request(path + '?video=1', { token: host.token });
+  const b = await request(path + '?video=1', { token: guest.token });
+  const id = crypto.randomUUID();
+  const query = path + '?frame=' + id;
+  const offer = { type: 'offer', id, peer: a.peerId, preview: true };
+  const answer = { type: 'answer', id, peer: b.peerId, preview: true };
+  const jpeg = '/9j/AA==';
+  assert.equal((await request(path, { method: 'PATCH', token: host.token, signal: offer })).status, 200);
+  assert.equal((await request(query, { method: 'PATCH', token: host.token, signal: { jpeg } })).status, 409);
+  assert.equal((await request(path, { method: 'PATCH', token: guest.token, signal: answer })).status, 200);
+  assert.equal((await request(query, { method: 'PATCH', token: host.token, signal: { jpeg: 'text' } })).status, 400);
+  assert.equal((await request(query, { method: 'PATCH', token: host.token, signal: { jpeg } })).status, 200);
+  assert.equal((await request(query, { token: guest.token })).jpeg, jpeg);
+  assert.equal((await request(query)).status, 404);
+  assert.equal((await request(query, { token: host.token })).status, 409);
+  await request(path, { method: 'PATCH', token: guest.token, signal: { type: 'unview', id } });
+  assert.equal((await request(query, { token: guest.token })).status, 409);
+  assert.equal((await request(query, { method: 'PATCH', token: host.token, signal: { jpeg } })).status, 409);
+});

@@ -2,16 +2,16 @@
 
 ## Edición inicial
 
-**Pokémon Quetzal Alpha 9** es la edición declarada por Quetzal Online. El código revisado usa comprobaciones de título/código e instrucciones esperadas para aceptar una ROM. El archivo exacto y su SHA-256 están pendientes de verificar con una copia aportada por el usuario. La versión de escritorio propuesta para validar es **mGBA 0.10.5**, build con scripting. Otras ediciones quedan sin validar. [Requisitos de Quetzal Online](https://github.com/OneLostGamer/Quetzal-Online#what-you-need) · [Comprobaciones del script](https://github.com/OneLostGamer/Quetzal-Online/blob/main/Quetzal-Online.lua).
+**Pokémon Quetzal Alpha 9 en español** inició su modo cooperativo local con **mGBA 0.10.5** en Windows. SHA-256 del archivo probado: `1563c2c64631fa298294e52d0659f580cef83dfb6300cb65fd8fb4c641a22c53`. Quetzal Online declara Alpha 9 y comprueba título, código e instrucciones esperadas. El script de red y otras compilaciones de la ROM siguen pendientes de validar. [Requisitos de Quetzal Online](https://github.com/OneLostGamer/Quetzal-Online#what-you-need) · [Comprobaciones del script](https://github.com/OneLostGamer/Quetzal-Online/blob/main/Quetzal-Online.lua).
 
 ## Matriz
 
 | Escenario | Estado en PokéLink | Evidencia requerida |
 | --- | --- | --- |
-| Dos instancias de escritorio, enlace local de mGBA | Pendiente | Entrar en Mplayer 2P y verificar movimiento simultáneo, visibilidad mutua y un cambio de mapa. |
+| Dos instancias de escritorio, enlace local de mGBA | Inicio confirmado | Ambas partidas ingresaron a COOP → 2J, el anfitrión aceptó con A y el otro entrenador apareció en Info jugadores. Pendiente verificar movimiento simultáneo y visibilidad en el mismo mapa. |
 | Dos instancias de escritorio, Lua/TCP local | Pendiente | Registrar ambas vistas y logs de negociación, enlace y cierre. Usar guardados separados. |
 | Dos equipos de escritorio en redes distintas | Pendiente | Repetir con red privada autorizada. Registrar RTT, comportamiento al perder conexión y nueva negociación. |
-| Dos instancias WASM en el mismo PC | Pendiente | Enlace nativo observable y cada jugador con su propio control. |
+| Dos instancias WASM en un mismo proceso | Inicio confirmado con compilación de referencia | Con la ROM de prueba y los guardados cargados en memoria, el binario web de mGBA-splitscreen inició COOP → 2J. Info jugadores mostró al segundo entrenador. La prueba se ejecutó en Node con el cargador web y no usa el binario de producción de PokéLink. |
 | Dos computadoras en la misma red y luego en redes distintas | Pendiente | Sala privada y Mplayer 2P comprobados en cada escenario. |
 | Windows y Android en redes distintas | Pendiente | Chrome en Android, controles multitáctiles y recuperación después de suspensión. |
 | Dos Android en redes distintas | Pendiente | La misma prueba sin depender de escritorio. |
@@ -29,4 +29,6 @@ El autor de Quetzal Online reporta funcionamiento de exploración, intercambios,
 4. Repetir con una red privada autorizada entre equipos. Probar un cambio de mapa, cierre voluntario, pérdida de red y reconexión. Con las copias, ejecutar combate e intercambio y reabrir ambos SAV para comprobar qué persistió.
 5. Habilitar compatibilidad en PokéLink únicamente tras repetir esos pasos en la plataforma a la que se refiere el estado. Una ROM idéntica en ambos clientes y el éxito del relay son validaciones previas a la sesión del juego.
 
-**Bloqueo actual:** sin ROM Alpha 9 disponible en el entorno y sin binarios locales de mGBA/Emscripten identificados, la revisión llega hasta el análisis estático. Si el usuario conserva sus partidas, se necesitan únicamente copias para probarlas.
+En la prueba local se usaron dos copias de la ROM con nombres distintos. mGBA 0.10.5 abrió el guardado del segundo jugador desde la copia con extensión `.sa2` al iniciar su ventana multijugador. El enlace se estableció desde el menú propio del juego, con el cable local del emulador. La sesión de escritorio no verifica el adaptador remoto de PokéLink.
+
+En el diagnóstico WASM se importaron y exportaron dos guardados distintos, por jugador. Al exportarlos sin guardar nuevos avances en el juego, los 131 072 bytes de batería de cada partida coincidieron con los del archivo que se importó para ese jugador.

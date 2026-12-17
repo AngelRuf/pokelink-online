@@ -10,7 +10,7 @@ core_rev=c034660f007c543233f1cadeb0ca13c71afd8f41
 sdk_rev=9056328fa8797a96ef2234a7bf0f6443a97be4b8
 
 # Allow an already prepared engine, provided it can actually be instantiated.
-if [[ -f "$output/mgba.js" && -f "$output/mgba.wasm" && -f "$output/LICENSE.txt" ]]; then
+if [[ -f "$output/mgba.js" && -f "$output/mgba.wasm" && -f "$output/LICENSE.txt" && "${POKELINK_BUILD_SIO:-0}" != 1 ]]; then
   "$node_bin" scripts/verify-engine.mjs "$output"
   exit 0
 fi
@@ -31,6 +31,9 @@ fetch_revision() {
 echo "Preparando el núcleo mGBA WASM…"
 fetch_revision https://github.com/wasm-gaming/mGBA-wasm.git "$wrapper_rev" "$work/wrapper"
 fetch_revision https://github.com/mgba-emu/mgba.git "$core_rev" "$work/wrapper/.tmp/mgba-build"
+if [[ "${POKELINK_BUILD_SIO:-0}" == 1 ]]; then
+  "$node_bin" scripts/prepare-sio-shim.mjs "$work/wrapper/scripts/shim"
+fi
 
 if ! command -v cmake >/dev/null; then
   python3 -m venv "$work/python"
@@ -52,6 +55,9 @@ export CMAKE_BUILD_PARALLEL_LEVEL=2
 MGBA_REF="$core_rev" bash scripts/build-mgba.sh
 cd "$root"
 "$node_bin" scripts/verify-engine.mjs "$work/wrapper/dist/mgba"
+if [[ "${POKELINK_BUILD_SIO:-0}" == 1 ]]; then
+  "$node_bin" scripts/verify-sio.mjs "$work/wrapper/dist/mgba"
+fi
 mkdir -p "$output"
 cp "$work/wrapper/dist/mgba/"{mgba.js,mgba.wasm} "$output/"
 {

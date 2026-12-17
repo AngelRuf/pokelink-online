@@ -25,11 +25,12 @@ function waitForIce(pc, signal) {
   });
 }
 
-export function configureVideo({ canvas, remote, share, view, hide, status, isPlaying }) {
+export function configureVideo({ canvas, remote, frame, placeholder, share, view, hide, status, isPlaying }) {
   let channel;
   let sender;
   let receiver;
   let latestOffer;
+  let imageUrl;
 
   const close = connection => {
     if (!connection) return;
@@ -40,9 +41,9 @@ export function configureVideo({ canvas, remote, share, view, hide, status, isPl
   };
 
   function refresh() {
-    share.disabled = !channel || (!sender && (!isPlaying() || !canShare()));
+    share.disabled = !channel || (!sender && !isPlaying());
     share.textContent = sender ? 'Dejar de compartir' : 'Compartir mi pantalla';
-    view.hidden = !latestOffer || Boolean(receiver) || typeof RTCPeerConnection === 'undefined';
+    view.hidden = !latestOffer || Boolean(receiver) || (!latestOffer.preview && typeof RTCPeerConnection === 'undefined');
     hide.hidden = !receiver;
   }
 
@@ -52,6 +53,11 @@ export function configureVideo({ canvas, remote, share, view, hide, status, isPl
     close(previous);
     remote.srcObject = null;
     remote.hidden = true;
+    frame.hidden = true;
+    frame.removeAttribute('src');
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = null;
+    placeholder.hidden = false;
     refresh();
   }
 
@@ -73,8 +79,12 @@ export function configureVideo({ canvas, remote, share, view, hide, status, isPl
     const active = () => (outbound ? sender : receiver) === connection;
     const failed = () => {
       if (!active()) return;
-      const message = 'No se pudo mantener el video del compañero. Si ocurre entre redes distintas, configura TURN.';
-      if (outbound) void stop(message);
+      const message = 'La conexión directa se interrumpió.';
+      if (outbound) {
+        void stop(message).then(() => {
+          if (!sender && channel?.id === connection.channel.id && isPlaying()) void start(true);
+        });
+      }
       else {
         closeReceiver();
         status(message);
@@ -94,17 +104,27 @@ export function configureVideo({ canvas, remote, share, view, hide, status, isPl
     };
   }
 
-  async function start() {
+  async function start(forcePreview = false) {
     if (sender) return stop('Dejaste de compartir tu pantalla.');
-    if (!channel || !isPlaying() || !canShare()) return;
+    if (!channel || !isPlaying()) return;
     const connection = { channel, id: crypto.randomUUID(), abort: new AbortController() };
     sender = connection;
     refresh();
     status('Preparando la transmisión de tu consola…');
     try {
-      connection.stream = canvas.captureStream(30);
-      const iceServers = await channel.ice();
+      const iceServers = forcePreview || !canShare() ? [] : await connection.channel.ice();
       if (sender !== connection) return;
+      const hasRelay = iceServers.some(server => [server.urls].flat().some(url => /^turns?:/.test(url)));
+      if (!hasRelay) {
+        connection.preview = true;
+        connection.published = connection.channel.send({
+          type: 'offer', id: connection.id, peer: connection.channel.id, preview: true,
+        });
+        await connection.published;
+        if (sender === connection) status('Vista compartida lista. Tu compañero puede abrirla.');
+        return;
+      }
+      connection.stream = canvas.captureStream(30);
       const pc = connection.pc = new RTCPeerConnection({ iceServers });
       watch(pc, connection, true);
       for (const track of connection.stream.getVideoTracks()) pc.addTrack(track, connection.stream);
@@ -121,12 +141,64 @@ export function configureVideo({ canvas, remote, share, view, hide, status, isPl
     }
   }
 
+  function publishFrames(connection) {
+    if (connection.pumping) return;
+    connection.pumping = true;
+    const tick = async () => {
+      if (sender !== connection || !connection.watched) {
+        connection.pumping = false;
+        return;
+      }
+      try {
+        const jpeg = canvas.toDataURL('image/jpeg', .55).split(',')[1];
+        if (jpeg && jpeg.length <= 24_000) await connection.channel.frame(connection.id, jpeg);
+      } catch { /* The next update replaces this frame. */ }
+      if (sender === connection) connection.timer = setTimeout(tick, 500);
+    };
+    void tick();
+  }
+
+  async function showFrames(connection) {
+    await connection.channel.send({
+      type: 'answer', id: connection.id, peer: connection.channel.id, preview: true,
+    });
+    const tick = async () => {
+      if (receiver !== connection) return;
+      try {
+        const { jpeg } = await connection.channel.frame(connection.id);
+        if (receiver !== connection) return;
+        if (jpeg && jpeg !== connection.lastImage) {
+          const bytes = Uint8Array.from(atob(jpeg), character => character.charCodeAt(0));
+          const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+          frame.src = url;
+          if (imageUrl) URL.revokeObjectURL(imageUrl);
+          imageUrl = url;
+          connection.lastImage = jpeg;
+          frame.hidden = false;
+          placeholder.hidden = true;
+          status('Viendo la consola de tu compañero en vista de baja frecuencia.');
+        } else if (!jpeg && imageUrl) {
+          frame.hidden = true;
+          placeholder.hidden = false;
+          connection.lastImage = null;
+          status('Esperando una nueva imagen de la consola…');
+        }
+      } catch { /* Presence polling handles a closed room or a replaced offer. */ }
+      if (receiver === connection) connection.timer = setTimeout(tick, 550);
+    };
+    void tick();
+  }
+
   async function receive(offer) {
-    const connection = { channel, id: offer.id, abort: new AbortController() };
+    const connection = { channel, id: offer.id, preview: offer.preview, abort: new AbortController() };
     receiver = connection;
     refresh();
     status('Conectando con el video de tu compañero…');
     try {
+      if (connection.preview) {
+        await showFrames(connection);
+        return;
+      }
       const iceServers = await connection.channel.ice();
       if (receiver !== connection) return;
       const pc = connection.pc = new RTCPeerConnection({ iceServers });
@@ -135,6 +207,7 @@ export function configureVideo({ canvas, remote, share, view, hide, status, isPl
         if (receiver !== connection) return;
         remote.srcObject = event.streams[0] ?? new MediaStream([event.track]);
         remote.hidden = false;
+        placeholder.hidden = true;
         remote.play().catch(() => status('Pulsa reproducir en el video de tu compañero.'));
       };
       await pc.setRemoteDescription({ type: 'offer', sdp: offer.sdp });
@@ -160,8 +233,16 @@ export function configureVideo({ canvas, remote, share, view, hide, status, isPl
     }
     channel = transport;
     latestOffer = data?.offer;
+    placeholder.textContent = latestOffer ? 'La pantalla está disponible. Pulsa Ver pantalla del compañero.' :
+      'Esperando que tu compañero comparta su consola.';
     if (receiver && receiver.id !== latestOffer?.id) closeReceiver();
-    if (sender?.pc && data?.answer?.id === sender.id && !sender.answering) {
+    if (sender?.preview) {
+      const watched = data?.answer?.id === sender.id && data.answer.preview === true;
+      if (watched && !sender.watched) status('Compartiendo imágenes de tu consola.');
+      if (!watched && sender.watched) status('Tu compañero cerró la vista.');
+      sender.watched = watched;
+      if (watched) publishFrames(sender);
+    } else if (sender?.pc && data?.answer?.id === sender.id && !sender.answering) {
       const current = sender;
       current.answering = true;
       void current.pc.setRemoteDescription({ type: 'answer', sdp: data.answer.sdp }).catch(() => {
@@ -171,13 +252,18 @@ export function configureVideo({ canvas, remote, share, view, hide, status, isPl
     refresh();
   }
 
-  share.onclick = start;
+  share.onclick = () => start();
   hide.onclick = () => {
+    const previous = receiver;
     closeReceiver();
+    if (previous?.preview) {
+      void previous.channel.send({ type: 'unview', id: previous.id }).catch(() => {});
+    }
     status('Cerraste el video del compañero.');
   };
   view.onclick = () => {
-    if (channel && latestOffer && !receiver && typeof RTCPeerConnection !== 'undefined') void receive(latestOffer);
+    if (channel && latestOffer && !receiver &&
+        (latestOffer.preview || typeof RTCPeerConnection !== 'undefined')) void receive(latestOffer);
   };
   return { update, refresh, stop };
 }

@@ -29,9 +29,11 @@ Ambos jugadores abren el mismo dominio, seleccionan el mismo archivo ROM y usan 
 
 ### Compartir la consola
 
-Con el juego abierto y el compañero conectado, pulsa **Compartir mi pantalla**. El otro jugador abre **Ver pantalla del compañero**. WebRTC transmite solo el canvas de la consola, sin audio, micrófono ni escritorio. El servidor guarda temporalmente la negociación del video en la sala. El jugador que transmite puede detenerla y cada espectador puede cerrar su vista.
+Con el juego abierto y el compañero conectado, pulsa **Compartir mi pantalla**. El otro jugador abre **Ver pantalla del compañero**. Si ambos comparten, cada persona puede ver su consola al lado de la del otro. **Vista grande** amplía ambas consolas y mantiene los controles accesibles. Solo se comparte el canvas del juego.
 
-La conexión usa STUN por defecto. Para redes que bloquean la conexión directa, configura un servidor coturn con autenticación REST. Establece `POKELINK_TURN_URLS` con sus URLs TURN separadas por comas y `POKELINK_TURN_SECRET` con su secreto compartido. Solo se entregan credenciales temporales a un miembro autenticado con compañero conectado. Puedes dejar estas variables vacías para probar una conexión directa. Compartir la pantalla no sincroniza el juego ni modifica el estado de Mplayer.
+Por defecto, la sala transmite una vista de baja frecuencia mediante HTTP. Se reemplaza la imagen JPEG anterior con cada actualización y la última imagen caduca después de cinco segundos. Solo se suben imágenes cuando el otro integrante abre la vista. Esto usa el mismo Redis que las salas y consume comandos y ancho de banda adicionales mientras alguien mira.
+
+Para video más fluido, es opcional usar WebRTC con coturn y autenticación REST. Establece `POKELINK_TURN_URLS` con sus URLs TURN separadas por comas y `POKELINK_TURN_SECRET` con su secreto compartido. La sala entrega credenciales temporales a miembros autenticados. Compartir la pantalla no sincroniza el juego ni modifica el estado de Mplayer.
 
 ### Desplegar en Vercel
 

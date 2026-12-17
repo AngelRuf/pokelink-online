@@ -32,15 +32,36 @@
     <div class="workspace">
       <section class="panel" id="juego" aria-labelledby="juego-heading">
         <div class="section-head"><div><h2 id="juego-heading">Tu consola</h2><p>La ROM y la partida se leen en tu dispositivo.</p></div><span id="engine-indicator" class="tag">Comprobando motor</span></div>
-        <div id="stage" class="stage" tabindex="-1">
-          <div id="placeholder"><img src="/icon.svg" alt="" width="52" height="52"><strong id="stage-title">Carga un juego para empezar</strong><span>Archivos .gba de hasta 32 MiB</span></div>
-          <canvas id="screen" width="240" height="160" aria-label="Pantalla del juego" hidden></canvas>
+        <div id="screens" class="screens">
+          <section class="screen-pane" aria-labelledby="local-screen-label">
+            <h3 id="local-screen-label">Tu pantalla</h3>
+            <div id="stage" class="stage" tabindex="-1">
+              <div id="placeholder"><img src="/icon.svg" alt="" width="52" height="52"><strong id="stage-title">Carga un juego para empezar</strong><span>Archivos .gba de hasta 32 MiB</span></div>
+              <canvas id="screen" width="240" height="160" aria-label="Pantalla del juego" hidden></canvas>
+            </div>
+          </section>
+          <section id="companion-screen" class="screen-pane" aria-labelledby="companion-screen-label" hidden>
+            <h3 id="companion-screen-label">Pantalla de tu compañero</h3>
+            <div class="stage companion-stage">
+              <p id="remote-placeholder">Esperando que tu compañero comparta su consola.</p>
+              <video id="remote-video" autoplay muted playsinline controls hidden aria-label="Consola del compañero"></video>
+              <img id="remote-frame" alt="Imagen en directo de la consola de tu compañero" hidden>
+            </div>
+          </section>
+        </div>
+        <div id="sharing" hidden>
+          <div class="toolbar">
+            <button id="share-video" class="button secondary" type="button" disabled>Compartir mi pantalla</button>
+            <button id="view-video" class="button secondary" type="button" hidden>Ver pantalla del compañero</button>
+            <button id="hide-video" class="button ghost" type="button" hidden>Cerrar vista</button>
+          </div>
+          <p id="video-status" class="status" role="status"></p>
         </div>
         <div class="toolbar">
           <label class="button primary file-button">Seleccionar ROM<input id="rom" type="file" accept=".gba"></label>
           <label class="button secondary file-button">Importar SAV<input id="sav" type="file" accept=".sav,.srm"></label>
           <button id="play" class="button secondary" type="button" disabled>Jugar</button>
-          <button id="fullscreen" class="button ghost" type="button" disabled aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
+          <button id="fullscreen" class="button ghost" type="button">⛶ Vista grande</button>
         </div>
         <p id="game-status" class="status" role="status"></p>
         <div id="game-actions" class="toolbar" hidden>
@@ -70,16 +91,9 @@
           <div class="invite-card"><div><span>CÓDIGO DE SALA</span><strong id="room-code"></strong></div><button id="copy" class="button secondary" type="button">Copiar enlace</button></div>
           <ul class="players"><li><i></i><span>Anfitrión</span><strong id="host-status"></strong></li><li><i></i><span>Invitado</span><strong id="guest-status"></strong></li></ul>
           <p id="room-meta" class="status"></p><button id="leave" class="button secondary" type="button">Salir de la sala</button>
-          <div class="toolbar">
-            <button id="share-video" class="button secondary" type="button" disabled>Compartir mi pantalla</button>
-            <button id="view-video" class="button secondary" type="button" hidden>Ver pantalla del compañero</button>
-            <button id="hide-video" class="button ghost" type="button" hidden>Cerrar video</button>
-          </div>
-          <video id="remote-video" autoplay muted playsinline controls hidden aria-label="Consola del compañero"></video>
-          <p id="video-status" class="status" role="status"></p>
         </div>
         <p id="room-status" class="status" role="status"></p>
-        <aside class="notice"><strong>Enlace Mplayer pendiente</strong><p>La sala comprueba la ROM de ambos jugadores. El enlace cooperativo del juego todavía requiere un adaptador de emulación.</p></aside>
+        <aside class="notice"><strong>Cooperativo dentro del juego pendiente</strong><p>En esta sala pueden verse las pantallas de dos partidas individuales. Entrar a Mplayer dentro de Quetzal todavía requiere un enlace entre los emuladores.</p></aside>
       </section>
     </div>
     <section class="panel saves" id="partidas" aria-labelledby="saves-heading">

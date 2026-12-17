@@ -32,6 +32,7 @@ function setStatus(id, message, error = false) {
 }
 const video = configureVideo({
   canvas: $('screen'), remote: $('remote-video'), share: $('share-video'), view: $('view-video'),
+  frame: $('remote-frame'), placeholder: $('remote-placeholder'),
   hide: $('hide-video'), status: message => setStatus('video-status', message), isPlaying: () => Boolean(game && !operating),
 });
 function render() {
@@ -39,7 +40,6 @@ function render() {
   $('screen').hidden = !game;
   $('game-actions').hidden = !game;
   $('touch').hidden = !game;
-  $('fullscreen').disabled = !game;
   $('play').disabled = Boolean(!rom || !ready || game || operating);
   $('rom').disabled = Boolean(operating || game);
   $('sav').disabled = Boolean(operating || game || !rom);
@@ -304,11 +304,24 @@ $('export').onclick = () => {
   } catch { setStatus('game-status', 'No se pudo exportar la partida.', true); }
 };
 $('fullscreen').onclick = async () => {
+  const panel = $('juego');
+  if (panel.classList.contains('expanded')) {
+    panel.classList.remove('expanded');
+    $('fullscreen').textContent = '⛶ Vista grande';
+    return;
+  }
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
-    else await $('stage').requestFullscreen();
-  } catch { setStatus('game-status', 'Pantalla completa no disponible.', true); }
+    else await panel.requestFullscreen();
+  } catch {
+    panel.classList.add('expanded');
+    $('fullscreen').textContent = 'Salir de vista grande';
+  }
+  $('stage').focus({ preventScroll: true });
 };
+document.addEventListener('fullscreenchange', () => {
+  $('fullscreen').textContent = document.fullscreenElement ? 'Salir de vista grande' : '⛶ Vista grande';
+});
 $('settings-open').onclick = () => {
   togglePause(true);
   showBindings();

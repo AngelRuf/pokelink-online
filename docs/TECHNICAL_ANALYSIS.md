@@ -8,7 +8,7 @@ La primera ruta web que conviene probar es el enlace GBA de mGBA con un adaptado
 
 | Referencia | Revisión identificada | Evidencia |
 | --- | --- | --- |
-| Quetzal Online | Rama `main` y protocolo de red 1. SHA de la rama pendiente. | [Árbol](https://github.com/OneLostGamer/Quetzal-Online) · [Lua](https://github.com/OneLostGamer/Quetzal-Online/blob/main/Quetzal-Online.lua) |
+| Quetzal Online | `a33dde9e93b1d06d3fa3bcff1b3bcb9a230426f7` obtenido del clon de referencia. Protocolo de red 1. | [Commit](https://github.com/OneLostGamer/Quetzal-Online/commit/a33dde9e93b1d06d3fa3bcff1b3bcb9a230426f7) |
 | mGBA de escritorio | 0.10.5, `26b7884bc25a5933960f3cdcd98bac1ae14d42e2`, versión elegida para la prueba. | [Release](https://github.com/mgba-emu/mgba/releases) · [Commit](https://github.com/mgba-emu/mgba/commit/26b7884bc25a5933960f3cdcd98bac1ae14d42e2) |
 | mGBA que compila el port | `c034660f007c543233f1cadeb0ca13c71afd8f41`, valor por defecto de `MGBA_REF`. | [Script de build](https://github.com/wasm-gaming/mGBA-wasm/blob/main/scripts/build-mgba.sh) |
 | mGBA-wasm | Rama `main`, paquete 0.3.1 según el manifiesto visible. SHA de la rama pendiente. | [Manifiesto](https://github.com/wasm-gaming/mGBA-wasm/blob/main/package.json) · [CORE.md](https://github.com/wasm-gaming/mGBA-wasm/blob/main/CORE.md) |
@@ -46,4 +46,8 @@ Fuentes: [mCore](https://github.com/mgba-emu/mgba/blob/master/include/mgba/core/
 4. Si la precisión temporal del enlace directo no es viable con la latencia objetivo, registrar el fallo. La vía de Lua requiere permiso, emular las APIs necesarias o adaptar el código con autorización, y sustituir el transporte TCP por un canal compatible con navegador sin alterar el orden de entrega necesario.
 5. Implementar la interfaz y desplegar públicamente después de probar dos clientes reales del juego. Los estados de sala, negociación y Mplayer activo se alimentan de evidencias distintas.
 
-Ningún prototipo del navegador, intercambio, combate, persistencia ni sesión remota se ejecutó en esta fase. La matriz de verificación está en [COMPATIBILITY.md](COMPATIBILITY.md).
+El control positivo se ejecutó en Windows con mGBA 0.10.5 y dos copias locales de Quetzal Alpha 9 en español. Se abrió COOP → 2J en ambos juegos. Tras confirmar con A, el anfitrión pudo abrir Info jugadores y ver al invitado. Se comprobó que el SHA-256 de cada guardado original permaneciera igual. Sigue pendiente la ejecución de Mplayer remoto desde dos navegadores.
+
+El fork [mgba-splitscreen](https://github.com/Spuds0588/mgba-splitscreen) ejecuta todas las instancias GBA en el anfitrión para su modo en línea. Se comprobó el enlace local en el WASM del commit `a8cb708e04be7d0ba8eabfd6b44349a43bc59607` con las dos partidas cargadas en memoria. Las dos instancias entraron a COOP → 2J, se confirmó con A y la consola anfitriona mostró al otro entrenador en Info jugadores. El cargador web se ejecutó en un proceso de Node de diagnóstico. El WASM publicado por PokéLink conserva su implementación actual.
+
+El modo con anfitrión ejecutaría dos emuladores con enlace nativo en un navegador. Para continuar una partida existente del invitado, requiere que el invitado autorice transferir una copia de su SAV al anfitrión. El anfitrión debe devolver el guardado actualizado al final de la sesión. Con emulación independiente, las ROM y los guardados permanecen en cada dispositivo y la red debe transportar los eventos del cable con sincronización del núcleo. La matriz de verificación está en [COMPATIBILITY.md](COMPATIBILITY.md).

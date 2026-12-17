@@ -1,4 +1,4 @@
-const cacheName = 'pokelink-shell-v2';
+const cacheName = 'pokelink-shell-v3';
 const shell = ['/', '/style.css', '/app.js', '/scene.js', '/room.js', '/video.js', '/storage.js', '/emulator.js', '/icon.svg', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest'];
 self.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys =>
