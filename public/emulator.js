@@ -1,3 +1,5 @@
+import { openCableClock } from './cable-clock.js';
+
 const API = ['load', 'unload', 'platform', 'run_frame', 'video_ptr', 'video_width', 'video_height',
   'framerate_micro', 'audio_available', 'sample_rate', 'read_audio', 'set_keys', 'sram_save', 'sram_ptr', 'sram_load'];
 let factory;
@@ -53,6 +55,7 @@ export async function openEmulator({ canvas, rom, audio, buttons, reportError })
   let backlog = 0;
   let nextAudio = 0;
   let speed = 1;
+  let cable;
   const audioSources = new Set();
   const context = canvas.getContext('2d', { alpha: false });
   let duration;
@@ -115,6 +118,18 @@ export async function openEmulator({ canvas, rom, audio, buttons, reportError })
       backlog += lastFrame === undefined ? interval : Math.min(time - lastFrame, duration * 4);
       lastFrame = time;
       let drew = false;
+      if (cable) {
+        run('set_keys', buttons());
+        try {
+          if (cable.ready && backlog >= duration) cable.clock.tick();
+          cable.clock.render();
+        } catch (error) { cable.fail(error); }
+        draw();
+        playAudio();
+        backlog %= duration;
+        frameId = requestAnimationFrame(tick);
+        return;
+      }
       while (backlog >= interval) {
         run('set_keys', buttons());
         run('run_frame');
@@ -144,6 +159,29 @@ export async function openEmulator({ canvas, rom, audio, buttons, reportError })
   }
 
   return {
+    supportsCable: typeof core._pokelink_sio_advance === 'function',
+    connectCable(role, send, fail) {
+      if (closed || cable) throw new Error('El emulador ya tiene un cable conectado.');
+      const connection = { clock: openCableClock(core, role, send), ready: role === 'JOIN', fail };
+      cable = connection;
+      speed = 1;
+      clearAudio();
+      return {
+        ready() { if (cable === connection) connection.ready = true; },
+        receive(bytes) {
+          if (cable !== connection) return;
+          run('set_keys', buttons());
+          connection.clock.receive(bytes);
+        },
+        close() {
+          if (cable !== connection) return;
+          connection.clock.close();
+          cable = null;
+          backlog = 0;
+          lastFrame = undefined;
+        },
+      };
+    },
     resume() {
       if (!paused || closed) return;
       paused = false;
@@ -174,6 +212,8 @@ export async function openEmulator({ canvas, rom, audio, buttons, reportError })
     close() {
       if (closed) return;
       pause();
+      cable?.clock.close();
+      cable = null;
       if (samples) core._free(samples);
       run('unload');
       closed = true;

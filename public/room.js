@@ -1,4 +1,4 @@
-export function configureRoom(getRom, setStatus, video) {
+export function configureRoom(getRom, setStatus, video, cable) {
   const $ = id => document.getElementById(id);
   const route = '/api/rooms';
   let session;
@@ -25,6 +25,7 @@ export function configureRoom(getRom, setStatus, video) {
   function clearRoom() {
     clearTimeout(timer);
     video.update(null, null);
+    cable.update(null, null);
     session = null;
     $('room-entry').hidden = false;
     $('room-details').hidden = true;
@@ -32,7 +33,7 @@ export function configureRoom(getRom, setStatus, video) {
     $('sharing').hidden = true;
     $('screens').classList.remove('has-companion');
   }
-  function videoChannel(current, peerId) {
+  function roomChannel(current, peerId, forCable = false) {
     if (!peerId) return null;
     const path = '/' + current.code;
     const headers = { Authorization: 'Bearer ' + current.token };
@@ -46,7 +47,7 @@ export function configureRoom(getRom, setStatus, video) {
       },
       send(message) {
         if (session !== current) return Promise.reject(new Error('La sala cambió.'));
-        return request(path, {
+        return request(path + (forCable ? '?cable=1' : ''), {
           method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(message),
         });
       },
@@ -64,10 +65,11 @@ export function configureRoom(getRom, setStatus, video) {
     if (current !== session) return;
     const start = performance.now();
     try {
-      const data = await request('/' + current.code + '?video=1', { headers: { Authorization: 'Bearer ' + current.token } });
+      const data = await request('/' + current.code + '?video=1&cable=1', { headers: { Authorization: 'Bearer ' + current.token } });
       if (current !== session) return;
       render(data, Math.max(1, Math.round(performance.now() - start)));
-      video.update(data, videoChannel(current, data.peerId));
+      video.update(data, roomChannel(current, data.peerId));
+      cable.update(data, roomChannel(current, data.peerId, true));
       if (current.connectionLost) {
         current.connectionLost = false;
         setStatus('room-status', 'Conexión con la sala restablecida.');

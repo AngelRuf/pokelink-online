@@ -9,7 +9,7 @@ import { roomHandler } from './lib/rooms.mjs';
 const publicDir = new URL('./public/', import.meta.url);
 const types = new Map([
   ['/', 'text/html; charset=utf-8'], ['/style.css', 'text/css; charset=utf-8'],
-  ...['app','scene','emulator','storage','room','video','sw'].map(name => ['/' + name + '.js', 'text/javascript; charset=utf-8']),
+  ...['app','scene','emulator','storage','room','video','cable','cable-clock','sw'].map(name => ['/' + name + '.js', 'text/javascript; charset=utf-8']),
   ['/manifest.webmanifest','application/manifest+json'], ['/icon.svg','image/svg+xml'],
   ['/icon-192.png','image/png'], ['/icon-512.png','image/png'],
   ['/engine/mgba.js','text/javascript; charset=utf-8'], ['/engine/mgba.wasm','application/wasm'],

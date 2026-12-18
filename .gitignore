@@ -5,3 +5,4 @@ node_modules/
 *.bios
 .env
 .vercel/
+/public/engine/

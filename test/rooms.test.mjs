@@ -26,7 +26,7 @@ test('serves the app and rejects an uninstalled core', async t => {
   const page = await fetch(base);
   assert.equal(page.status, 200);
   assert.match(await page.text(), /PokéLink Online/);
-  for (const asset of ['style.css','app.js','room.js','video.js','emulator.js','storage.js','scene.js','sw.js','manifest.webmanifest','icon-192.png','icon-512.png']) {
+  for (const asset of ['style.css','app.js','room.js','video.js','cable.js','cable-clock.js','emulator.js','storage.js','scene.js','sw.js','manifest.webmanifest','icon-192.png','icon-512.png']) {
     assert.equal((await fetch(base + '/' + asset, { method: 'HEAD' })).status, 200, asset);
   }
   const core = await fetch(base + '/engine/mgba.wasm', { method: 'HEAD' });
@@ -91,6 +91,11 @@ test('video negotiation stays inside the room and stale stops preserve new offer
   const replacement = { ...offer, id: crypto.randomUUID() };
   await request(path, { method: 'PATCH', token: host.token, signal: replacement });
   assert.equal((await request(path, { method: 'PATCH', token: guest.token, signal: answer })).status, 409);
+  const fallback = { type: 'fallback', id: replacement.id, peer: b.peerId };
+  assert.equal((await request(path, { method: 'PATCH', token: guest.token, signal: { ...fallback, id: offer.id } })).status, 409);
+  assert.equal((await request(path + '?cable=1', { method: 'PATCH', token: guest.token, signal: fallback })).status, 400);
+  assert.equal((await request(path, { method: 'PATCH', token: guest.token, signal: fallback })).status, 200);
+  assert.deepEqual((await request(path + '?video=1', { token: host.token })).answer, fallback);
   await request(path, { method: 'PATCH', token: host.token, signal: { type: 'stop', id: offer.id } });
   assert.deepEqual((await request(path + '?video=1', { token: guest.token })).offer, replacement);
   await request(path, { method: 'PATCH', token: host.token, signal: { type: 'stop', id: replacement.id } });
@@ -121,4 +126,29 @@ test('preview frames are available only to the invited viewer while sharing', as
   await request(path, { method: 'PATCH', token: guest.token, signal: { type: 'unview', id } });
   assert.equal((await request(query, { token: guest.token })).status, 409);
   assert.equal((await request(query, { method: 'PATCH', token: host.token, signal: { jpeg } })).status, 409);
+});
+
+test('cable negotiation uses room tokens and preserves the video offer', async t => {
+  const { request } = await fixture(t);
+  const hash = 'a'.repeat(64);
+  const host = await request('', { method: 'POST', hash });
+  const room = '/' + host.code;
+  const guest = await request(room + '/join', { method: 'POST', hash });
+  const cable = room + '?video=1&cable=1';
+  const { peerId: guestId } = await request(cable, { token: host.token });
+  const { peerId: hostId } = await request(cable, { token: guest.token });
+  const offer = { type: 'offer', id: crypto.randomUUID(), peer: guestId, sdp: 'v=0\r\n' };
+  const video = { type: 'offer', id: crypto.randomUUID(), peer: guestId, preview: true };
+  const answer = { ...offer, type: 'answer', peer: hostId };
+  assert.equal((await request(cable, { method: 'PATCH', signal: offer })).status, 404);
+  assert.equal((await request(cable, { method: 'PATCH', token: host.token, signal: offer })).status, 200);
+  assert.equal((await request(room, { method: 'PATCH', token: host.token, signal: video })).status, 200);
+  assert.equal((await request(cable, { method: 'PATCH', token: guest.token, signal: answer })).status, 200);
+  const guestState = await request(cable, { token: guest.token });
+  assert.deepEqual(guestState.cableOffer, offer);
+  assert.deepEqual(guestState.offer, video);
+  assert.deepEqual((await request(cable, { token: host.token })).cableAnswer, answer);
+  await request(cable, { method: 'PATCH', token: host.token, signal: { type: 'stop', id: offer.id } });
+  assert.equal((await request(cable, { token: guest.token })).cableOffer, null);
+  assert.deepEqual((await request(cable, { token: guest.token })).offer, video);
 });

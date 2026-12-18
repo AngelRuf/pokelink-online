@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "bash scripts/build-engine.sh",
+  "buildCommand": "POKELINK_BUILD_SIO=1 bash scripts/build-engine.sh",
   "outputDirectory": "public",
   "rewrites": [
     { "source": "/api/rooms/:code/join", "destination": "/api/rooms?room=:code&roomJoin=1" },

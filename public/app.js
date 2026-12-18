@@ -1,6 +1,7 @@
 import { drawLandscape } from './scene.js';
 import { configureRoom } from './room.js';
 import { configureVideo } from './video.js';
+import { configureCable } from './cable.js';
 import { engineAvailable, openEmulator } from './emulator.js';
 import { getSave, listSaves, putSave, equalBytes, claimSave, downloadSave } from './storage.js';
 
@@ -35,6 +36,20 @@ const video = configureVideo({
   frame: $('remote-frame'), placeholder: $('remote-placeholder'),
   hide: $('hide-video'), status: message => setStatus('video-status', message), isPlaying: () => Boolean(game && !operating),
 });
+const cable = configureCable({
+  button: $('connect-cable'), status: message => setStatus('cable-status', message),
+  getGame: () => !paused && !operating ? game : null,
+  onChange() {
+    if (cable.active) {
+      if (speed !== 1) {
+        speed = 1;
+        game?.setSpeed(1);
+      }
+      $('stage').focus({ preventScroll: true });
+    }
+    render();
+  },
+});
 function render() {
   $('placeholder').hidden = Boolean(game);
   $('screen').hidden = !game;
@@ -45,13 +60,14 @@ function render() {
   $('sav').disabled = Boolean(operating || game || !rom);
   $('stop').disabled = operating;
   $('export').disabled = operating;
-  $('pause').disabled = operating;
+  $('pause').disabled = operating || cable.active;
   $('pause').textContent = paused ? 'Continuar' : 'Pausar';
-  $('speed').disabled = operating || !game;
+  $('speed').disabled = operating || !game || cable.active;
   $('speed').setAttribute('aria-pressed', String(speed === 2));
   $('speed').textContent = speed === 2 ? 'Volver a ×1' : 'Velocidad ×2';
   $('stage-title').textContent = rom ? rom.name : 'Carga un juego para empezar';
   video.refresh();
+  cable.refresh();
 }
 function releaseInputs() {
   keyboard.clear();
@@ -201,6 +217,7 @@ async function start() {
 async function stop() {
   if (!game || operating) return;
   operating = true;
+  if (cable.active) cable.disconnect('Cerraste el juego.');
   render();
   game.pause();
   releaseInputs();
@@ -243,7 +260,7 @@ function togglePause(value) {
   render();
 }
 
-const room = configureRoom(() => rom, setStatus, video);
+const room = configureRoom(() => rom, setStatus, video, cable);
 $('rom').onchange = async event => {
   const file = event.target.files[0];
   event.target.value = '';
@@ -346,7 +363,12 @@ window.addEventListener('keydown', event => {
 });
 window.addEventListener('keyup', event => keyboard.delete(event.code));
 window.addEventListener('blur', releaseInputs);
-document.addEventListener('visibilitychange', () => { if (document.hidden) togglePause(true); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (cable.active) releaseInputs();
+    else togglePause(true);
+  }
+});
 window.addEventListener('pagehide', autoSave);
 for (const button of document.querySelectorAll('[data-key]')) {
   button.onpointerdown = event => {

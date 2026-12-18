@@ -12,6 +12,7 @@
 | Dos instancias de escritorio, Lua/TCP local | Pendiente | Registrar ambas vistas y logs de negociación, enlace y cierre. Usar guardados separados. |
 | Dos equipos de escritorio en redes distintas | Pendiente | Repetir con red privada autorizada. Registrar RTT, comportamiento al perder conexión y nueva negociación. |
 | Dos instancias WASM en un mismo proceso | Inicio confirmado con compilación de referencia | Con la ROM de prueba y los guardados cargados en memoria, el binario web de mGBA-splitscreen inició COOP → 2J. Info jugadores mostró al segundo entrenador. La prueba se ejecutó en Node con el cargador web y no usa el binario de producción de PokéLink. |
+| Un núcleo WASM independiente por jugador | Inicio y movimiento confirmados en Chrome local | El cartucho de diagnóstico leyó las palabras de ambos núcleos. En dos contextos de Chrome con guardados separados, la sala negoció un canal WebRTC, Alpha 9 inició COOP → 2J, Info jugadores mostró al invitado y ambos personajes respondieron a sus controles. |
 | Dos computadoras en la misma red y luego en redes distintas | Pendiente | Sala privada y Mplayer 2P comprobados en cada escenario. |
 | Windows y Android en redes distintas | Pendiente | Chrome en Android, controles multitáctiles y recuperación después de suspensión. |
 | Dos Android en redes distintas | Pendiente | La misma prueba sin depender de escritorio. |
@@ -32,3 +33,9 @@ El autor de Quetzal Online reporta funcionamiento de exploración, intercambios,
 En la prueba local se usaron dos copias de la ROM con nombres distintos. mGBA 0.10.5 abrió el guardado del segundo jugador desde la copia con extensión `.sa2` al iniciar su ventana multijugador. El enlace se estableció desde el menú propio del juego, con el cable local del emulador. La sesión de escritorio no verifica el adaptador remoto de PokéLink.
 
 En el diagnóstico WASM se importaron y exportaron dos guardados distintos, por jugador. Al exportarlos sin guardar nuevos avances en el juego, los 131 072 bytes de batería de cada partida coincidieron con los del archivo que se importó para ese jugador.
+
+## Alcance del adaptador independiente
+
+Cada dispositivo ejecuta su propia instancia de mGBA. La interfaz de enlace intercambia palabras de 16 bits y metadatos fijos de transferencia. El guardado sigue bajo el control del emulador local. Esta primera implementación cubre el modo serial MULTI y espera la respuesta del otro dispositivo antes de finalizar la transferencia del anfitrión.
+
+El reloj compartido impide que el invitado se adelante al emulador que inicia cada transferencia, incluso cuando el juego espera la siguiente interrupción de pantalla. Con ese límite, el anfitrión y el invitado completaron el inicio cooperativo y respondieron a sus controles. La prueba local intercambió más de 3 300 palabras en ambos núcleos. En el entorno de Chrome automatizado fue necesario usar candidatos locales sin mDNS para verificar el canal WebRTC. La calidad de juego y la conectividad entre redes domésticas distintas quedan por medir.

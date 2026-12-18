@@ -2,11 +2,14 @@
 #include "pokelink-sio.c"
 
 static struct PokelinkSio pokelinkLink;
+static uint32_t pokelinkClockOrigin;
 
 EXPORT int pokelink_sio_attach(unsigned role) {
 	if (!core || core->platform(core) != mPLATFORM_GBA) return 0;
 	struct GBA* gba = core->board;
-	return PokelinkSioAttach(&pokelinkLink, &gba->sio, role);
+	if (!PokelinkSioAttach(&pokelinkLink, &gba->sio, role)) return 0;
+	pokelinkClockOrigin = mTimingCurrentTime(&gba->timing);
+	return 1;
 }
 
 EXPORT void pokelink_sio_detach(void) {
@@ -27,6 +30,34 @@ EXPORT int pokelink_sio_reply(unsigned word) {
 
 EXPORT unsigned pokelink_sio_completed(void) {
 	return pokelinkLink.completed;
+}
+
+EXPORT uint32_t pokelink_sio_clock(void) {
+	struct GBA* gba = core->board;
+	return (uint32_t) mTimingCurrentTime(&gba->timing) - pokelinkClockOrigin;
+}
+
+static void yieldCableClock(struct mTiming* timing, void* context, uint32_t cyclesLate) {
+	UNUSED(timing);
+	UNUSED(cyclesLate);
+	GBAInterrupt(context);
+}
+
+EXPORT void pokelink_sio_advance(uint32_t target) {
+	struct GBASIO* sio = pokelinkLink.driver.p;
+	if (!sio) return;
+	struct GBA* gba = sio->p;
+	struct mTimingEvent limit = {
+		.context = gba, .name = "Pokelink clock limit", .priority = 0xF0,
+		.callback = yieldCableClock,
+	};
+	while (pokelinkLink.phase != POKELINK_AWAITING_PEER) {
+		int32_t remaining = target - pokelink_sio_clock();
+		if (remaining <= 0) return;
+		mTimingSchedule(&gba->timing, &limit, remaining);
+		core->runLoop(core);
+		mTimingDeschedule(&gba->timing, &limit);
+	}
 }
 
 static bool pokelinkRunFrame(void) {
