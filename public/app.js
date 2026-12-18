@@ -39,6 +39,7 @@ const video = configureVideo({
 const cable = configureCable({
   button: $('connect-cable'), status: message => setStatus('cable-status', message),
   getGame: () => !paused && !operating ? game : null,
+  getVideoPipes: video.getCablePipes,
   onChange() {
     if (cable.active) {
       if (speed !== 1) {
@@ -63,6 +64,7 @@ function render() {
   $('pause').disabled = operating || cable.active;
   $('pause').textContent = paused ? 'Continuar' : 'Pausar';
   $('speed').disabled = operating || !game || cable.active;
+  $('speed').title = cable.active ? 'El modo cooperativo usa velocidad ×1 para sincronizar ambos juegos.' : '';
   $('speed').setAttribute('aria-pressed', String(speed === 2));
   $('speed').textContent = speed === 2 ? 'Volver a ×1' : 'Velocidad ×2';
   $('stage-title').textContent = rom ? rom.name : 'Carga un juego para empezar';
@@ -306,7 +308,7 @@ $('play').onclick = start;
 $('stop').onclick = stop;
 $('pause').onclick = () => togglePause(!paused);
 $('speed').onclick = () => {
-  if (!game || operating) return;
+  if (!game || operating || cable.active) return;
   speed = speed === 1 ? 2 : 1;
   game.setSpeed(speed);
   setStatus('game-status', speed === 2 ? 'Velocidad ×2 · audio silenciado' : rom.name + ' · Velocidad normal');
@@ -320,11 +322,20 @@ $('export').onclick = () => {
     downloadSave(rom.name, bytes);
   } catch { setStatus('game-status', 'No se pudo exportar la partida.', true); }
 };
+const gamePanel = $('juego');
+function syncLargeView() {
+  const large = document.fullscreenElement === gamePanel || gamePanel.classList.contains('expanded');
+  if (large === gamePanel.classList.contains('is-large')) return;
+  gamePanel.classList.toggle('is-large', large);
+  $('remote-video').controls = !large;
+  if (large) $('stage').focus({ preventScroll: true });
+  else $('fullscreen').focus({ preventScroll: true });
+}
 $('fullscreen').onclick = async () => {
-  const panel = $('juego');
+  const panel = gamePanel;
   if (panel.classList.contains('expanded')) {
     panel.classList.remove('expanded');
-    $('fullscreen').textContent = '⛶ Vista grande';
+    syncLargeView();
     return;
   }
   try {
@@ -332,12 +343,18 @@ $('fullscreen').onclick = async () => {
     else await panel.requestFullscreen();
   } catch {
     panel.classList.add('expanded');
-    $('fullscreen').textContent = 'Salir de vista grande';
   }
-  $('stage').focus({ preventScroll: true });
+  syncLargeView();
 };
-document.addEventListener('fullscreenchange', () => {
-  $('fullscreen').textContent = document.fullscreenElement ? 'Salir de vista grande' : '⛶ Vista grande';
+document.addEventListener('fullscreenchange', syncLargeView);
+$('screens').addEventListener('dblclick', () => {
+  if (gamePanel.classList.contains('is-large')) void $('fullscreen').onclick();
+});
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && gamePanel.classList.contains('expanded')) {
+    gamePanel.classList.remove('expanded');
+    syncLargeView();
+  }
 });
 $('settings-open').onclick = () => {
   togglePause(true);

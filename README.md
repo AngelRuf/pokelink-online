@@ -29,13 +29,13 @@ Ambos jugadores abren el mismo dominio, seleccionan el mismo archivo ROM y usan 
 
 ### Cooperativo de Quetzal
 
-Con la ROM y la partida de cada jugador abiertas, entren a la misma sala y pulsen **Conectar cable GBA** en ambos navegadores. Esperen a que aparezca **Cable conectado**. En Quetzal, los dos eligen **START → COOP → 2J**. Cuando el invitado esté esperando, el anfitrión confirma con **A**. En **COOP → Info jugadores** se puede comprobar que el compañero aparece.
+Con la ROM y la partida de cada jugador abiertas, entren a la misma sala y pulsen **Conectar cable GBA** desde el mapa en ambos navegadores. Si ya estaban esperando en COOP, vuelvan al mapa con **B**. Tras ver **Cable conectado**, los dos eligen **START → COOP → 2J**. Cuando el invitado esté esperando, el anfitrión confirma con **A**. En **COOP → Info jugadores** se puede comprobar que el compañero aparece.
 
-Los datos del cable viajan por un canal WebRTC ordenado. La latencia del enlace puede ralentizar el juego y el control ×2 queda deshabilitado durante la conexión. Si los routers impiden la conexión directa, se puede usar TURN. La prueba local funcionó con Pokémon Quetzal Alpha 9 en español. Redes distintas y Android quedan por verificar.
+Los datos del cable viajan por un canal WebRTC ordenado. Si ya hay video en vivo al conectar el cable, el anfitrión aprovecha esa conexión. Mantengan abierta esa transmisión mientras juegan. La latencia del enlace puede ralentizar el juego y el control ×2 queda deshabilitado durante la conexión. Si los routers impiden la conexión directa, se puede usar TURN. La prueba local funcionó con Pokémon Quetzal Alpha 9 en español. Redes distintas y Android quedan por verificar.
 
 ### Compartir la consola
 
-Con el juego abierto y el compañero conectado, pulsa **Compartir mi pantalla**. El otro jugador abre **Ver pantalla del compañero**. Si ambos comparten, cada persona puede ver su consola al lado de la del otro. **Vista grande** amplía ambas consolas y mantiene los controles accesibles. Solo se comparte el canvas del juego.
+Con el juego abierto y el compañero conectado, pulsa **Compartir mi pantalla**. El otro jugador abre **Ver pantalla del compañero**. Si ambos comparten, cada persona puede ver su consola al lado de la del otro. **Vista grande** muestra las pantallas y el botón **×2**. Sal con **Esc** o con doble clic en una pantalla. Solo se comparte el canvas del juego.
 
 La sala intenta primero video WebRTC a 30 cuadros por segundo. El cuadro se escala de 240 × 160 a 960 × 640 sin suavizar los píxeles del juego. Si falla la conexión de video, se usa una vista por imágenes con hasta tres actualizaciones por segundo. Las imágenes pasan por Redis solo mientras el compañero tiene abierta la vista y la última caduca después de cinco segundos.
 

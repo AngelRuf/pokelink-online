@@ -61,7 +61,7 @@
           <label class="button primary file-button">Seleccionar ROM<input id="rom" type="file" accept=".gba"></label>
           <label class="button secondary file-button">Importar SAV<input id="sav" type="file" accept=".sav,.srm"></label>
           <button id="play" class="button secondary" type="button" disabled>Jugar</button>
-          <button id="fullscreen" class="button ghost" type="button">⛶ Vista grande</button>
+          <button id="fullscreen" class="button ghost" type="button" title="Para salir, pulsa Esc o haz doble clic en una pantalla">⛶ Vista grande</button>
         </div>
         <p id="game-status" class="status" role="status"></p>
         <div id="game-actions" class="toolbar" hidden>
@@ -93,7 +93,7 @@
           <p id="room-meta" class="status"></p><button id="leave" class="button secondary" type="button">Salir de la sala</button>
         </div>
         <p id="room-status" class="status" role="status"></p>
-        <aside class="notice"><strong>Cooperativo de Quetzal</strong><p>Con el juego abierto en ambos equipos, conecten el cable y luego elijan COOP → 2J en Quetzal.</p>
+        <aside class="notice"><strong>Cooperativo de Quetzal</strong><p>Conecten el cable desde el mapa y esperen a que ambos vean «Cable conectado». Luego elijan COOP → 2J. El anfitrión pulsa A y el invitado espera.</p>
           <button id="connect-cable" class="button secondary" type="button" hidden>Conectar cable GBA</button>
           <p id="cable-status" class="status" role="status"></p>
         </aside>

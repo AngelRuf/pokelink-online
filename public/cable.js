@@ -1,12 +1,16 @@
 import { waitForIce } from './video.js';
 
 const LABEL = 'pokelink-gba-v1';
+const INVITE = 'gba:invite';
+const ACCEPT = 'gba:accept';
+const STOP = 'gba:stop';
 
-export function configureCable({ button, status, getGame, onChange }) {
+export function configureCable({ button, status, getGame, getVideoPipes, onChange }) {
   let room;
   let channel;
   let connection;
   let requested = false;
+  const observedPipes = new WeakSet();
 
   function refresh() {
     const available = Boolean(channel && getGame()?.supportsCable && globalThis.RTCPeerConnection);
@@ -23,9 +27,16 @@ export function configureCable({ button, status, getGame, onChange }) {
       clearTimeout(current.recovery);
       current.abort.abort();
       current.gameLink?.close();
-      current.pipe?.close();
+      if (current.shared) {
+        current.pipe.onmessage = null;
+        current.pipe.onclose = null;
+        current.pipe.onerror = null;
+        if (announce && current.pipe.readyState === 'open') {
+          try { current.pipe.send(STOP); } catch { /* The video channel closed first. */ }
+        }
+      } else current.pipe?.close();
       current.pc?.close();
-      if (announce && current.id) {
+      if (announce && !current.shared && current.id) {
         void current.channel.send({ id: current.id, type: current.host ? 'stop' : 'unview' }).catch(() => {});
       }
     }
@@ -35,8 +46,8 @@ export function configureCable({ button, status, getGame, onChange }) {
   }
 
   function bind(current, pipe) {
-    if (current !== connection || pipe.label !== LABEL || current.pipe) {
-      pipe.close();
+    if (current !== connection || (!current.shared && (pipe.label !== LABEL || current.pipe))) {
+      if (!current.shared) pipe.close();
       return;
     }
     current.pipe = pipe;
@@ -52,8 +63,8 @@ export function configureCable({ button, status, getGame, onChange }) {
     function connected() {
       clearTimeout(current.timer);
       status(current.host
-        ? 'Cable conectado. Ambos elijan COOP → 2J. Confirma con A cuando tu compañero esté listo.'
-        : 'Cable conectado. Elige COOP → 2J y espera a que el anfitrión confirme.');
+        ? 'Cable conectado · Eres anfitrión. Vuelvan al mapa con B si ya estaban esperando. Entren a COOP → 2J y pulsa A cuando tu compañero esté listo.'
+        : 'Cable conectado · Eres invitado. Vuelve al mapa con B si ya estabas esperando. Entra a COOP → 2J y espera al anfitrión.');
       onChange();
     }
     pipe.onopen = () => {
@@ -63,6 +74,11 @@ export function configureCable({ button, status, getGame, onChange }) {
     pipe.onmessage = event => {
       if (current !== connection) return;
       try {
+        if (current.shared && event.data === STOP) {
+          disconnect('Tu compañero desconectó el cable GBA. Sal de COOP con B antes de volver a conectar.', false);
+          return;
+        }
+        if (current.shared && (event.data === INVITE || event.data === ACCEPT)) return;
         begin();
         if (current !== connection) return;
         if (event.data === 'ready' && current.host && !current.ready) {
@@ -80,15 +96,53 @@ export function configureCable({ button, status, getGame, onChange }) {
     if (pipe.readyState === 'open') pipe.onopen();
   }
 
+  function connectViaVideo(pipe, host) {
+    const current = {
+      channel, game: getGame(), host, pipe, shared: true, abort: new AbortController(),
+    };
+    if (!current.game?.supportsCable) return;
+    connection = current;
+    if (!host) {
+      pipe.send(ACCEPT);
+      bind(current, pipe);
+      return;
+    }
+    pipe.onmessage = ({ data }) => {
+      if (connection !== current) return;
+      if (data === ACCEPT) bind(current, pipe);
+      else if (data === STOP) disconnect('Tu compañero canceló el cable GBA.', false);
+    };
+    pipe.onclose = () => {
+      if (connection === current) disconnect('Se cerró el video que llevaba el cable GBA.', false);
+    };
+    pipe.send(INVITE);
+  }
+
+  function observeVideoPipes(pipes) {
+    for (const pipe of pipes) {
+      if (observedPipes.has(pipe)) continue;
+      observedPipes.add(pipe);
+      pipe.addEventListener('message', ({ data }) => {
+        if (!requested || room?.role !== 'JOIN' || data !== INVITE || connection) return;
+        try { connectViaVideo(pipe, false); }
+        catch (error) { disconnect(error.message); }
+      });
+    }
+  }
+
+  function startTimeout(current) {
+    current.timer = setTimeout(() => {
+      if (connection === current) disconnect('No se pudo conectar el cable GBA. Si el video en vivo funciona, vuelve a intentar con la vista abierta.');
+    }, 35_000);
+  }
+
   async function negotiate(offer) {
     const current = {
       channel, game: getGame(), host: room.role === 'HOST', id: offer?.id ?? crypto.randomUUID(),
       abort: new AbortController(),
     };
     connection = current;
-    current.timer = setTimeout(() => {
-      if (connection === current) disconnect('No se pudo conectar el cable GBA entre los dos navegadores.');
-    }, 35_000);
+    if (!current.host) startTimeout(current);
     status('Estableciendo el cable GBA…');
     try {
       const iceServers = await current.channel.ice();
@@ -97,11 +151,11 @@ export function configureCable({ button, status, getGame, onChange }) {
       pc.onconnectionstatechange = () => {
         if (connection !== current) return;
         clearTimeout(current.recovery);
-        if (pc.connectionState === 'failed') disconnect('Se perdió la conexión del cable GBA.');
+        if (pc.connectionState === 'failed') disconnect('Se perdió la conexión del cable GBA. Si el video en vivo funciona, vuelve a intentar con la vista abierta.');
         if (pc.connectionState === 'disconnected') {
           current.recovery = setTimeout(() => {
             if (current === connection && pc.connectionState === 'disconnected') disconnect('Se perdió la conexión del cable GBA.');
-          }, 8000);
+          }, 20_000);
         }
       };
       if (current.host) {
@@ -125,14 +179,29 @@ export function configureCable({ button, status, getGame, onChange }) {
 
   function reconcile() {
     if (!requested || !channel) return;
+    const pipes = getVideoPipes();
+    observeVideoPipes(pipes);
     if (!connection) {
-      if (room.role === 'HOST') void negotiate();
+      if (room.role === 'HOST') {
+        if (pipes.length) {
+          try { connectViaVideo(pipes[0], true); }
+          catch (error) { disconnect(error.message); }
+        } else void negotiate();
+      }
       else if (room.cableOffer) void negotiate(room.cableOffer);
       return;
     }
     const current = connection;
+    if (current.shared) {
+      if (current.host && !current.gameLink && current.pipe.readyState === 'open') {
+        try { current.pipe.send(INVITE); }
+        catch (error) { disconnect(error.message); }
+      }
+      return;
+    }
     if (current.host && current.localReady && !current.answered && room.cableAnswer?.id === current.id) {
       current.answered = true;
+      startTimeout(current);
       void current.pc.setRemoteDescription({ type: 'answer', sdp: room.cableAnswer.sdp }).catch(error => {
         if (connection === current) disconnect(error.message);
       });

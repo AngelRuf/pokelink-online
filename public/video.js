@@ -3,6 +3,7 @@ const canShare = () => typeof RTCPeerConnection !== 'undefined' &&
 const VIDEO_FPS = 30;
 const VIDEO_SCALE = 4;
 const PREVIEW_INTERVAL = 350;
+const CABLE_LABEL = 'pokelink-video-cable-v1';
 
 function captureConsole(canvas) {
   const output = document.createElement('canvas');
@@ -176,6 +177,7 @@ export function configureVideo({ canvas, remote, frame, placeholder, share, view
       connection.capture = captureConsole(canvas);
       connection.stream = connection.capture.stream;
       const pc = connection.pc = new RTCPeerConnection({ iceServers });
+      connection.cablePipe = pc.createDataChannel(CABLE_LABEL, { ordered: true });
       connection.fail = watch(pc, connection, true);
       const [track] = connection.stream.getVideoTracks();
       track.contentHint = 'motion';
@@ -264,6 +266,10 @@ export function configureVideo({ canvas, remote, frame, placeholder, share, view
       const iceServers = await connection.channel.ice();
       if (receiver !== connection) return;
       const pc = connection.pc = new RTCPeerConnection({ iceServers });
+      pc.ondatachannel = ({ channel: pipe }) => {
+        if (receiver === connection && pipe.label === CABLE_LABEL) connection.cablePipe = pipe;
+        else pipe.close();
+      };
       watch(pc, connection, false);
       pc.ontrack = event => {
         if (receiver !== connection) return;
@@ -347,5 +353,10 @@ export function configureVideo({ canvas, remote, frame, placeholder, share, view
       void receive(latestOffer);
     }
   };
-  return { update, refresh, stop };
+  return {
+    update, refresh, stop,
+    getCablePipes() {
+      return [sender?.cablePipe, receiver?.cablePipe].filter(pipe => pipe?.readyState === 'open');
+    },
+  };
 }

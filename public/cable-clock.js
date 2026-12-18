@@ -88,7 +88,7 @@ export function openCableClock(core, role, send) {
     tick() {
       if (closed || !host) return;
       if (pendingAt !== null) {
-        if (performance.now() - pendingAt > 8000) throw new Error('El otro emulador dejó de responder.');
+        if (performance.now() - pendingAt > 20_000) throw new Error('El otro emulador dejó de responder. Sal de COOP antes de conectar de nuevo.');
         return;
       }
       // Cap accumulated work when a transfer spans multiple display frames.
