@@ -5,7 +5,7 @@ const INVITE = 'gba:invite';
 const ACCEPT = 'gba:accept';
 const STOP = 'gba:stop';
 
-export function configureCable({ button, status, getGame, getVideoPipes, onChange }) {
+export function configureCable({ button, status, performanceStatus, getGame, getVideoPipes, onChange }) {
   let room;
   let channel;
   let connection;
@@ -41,6 +41,7 @@ export function configureCable({ button, status, getGame, getVideoPipes, onChang
       }
     }
     if (message) status(message);
+    performanceStatus('');
     refresh();
     onChange();
   }
@@ -62,6 +63,8 @@ export function configureCable({ button, status, getGame, getVideoPipes, onChang
     }
     function connected() {
       clearTimeout(current.timer);
+      current.connected = true;
+      current.gameLink.sample();
       status(current.host
         ? 'Cable conectado · Eres anfitrión. Vuelvan al mapa con B si ya estaban esperando. Entren a COOP → 2J y pulsa A cuando tu compañero esté listo.'
         : 'Cable conectado · Eres invitado. Vuelve al mapa con B si ya estabas esperando. Entra a COOP → 2J y espera al anfitrión.');
@@ -192,6 +195,11 @@ export function configureCable({ button, status, getGame, getVideoPipes, onChang
       return;
     }
     const current = connection;
+    if (current.connected) {
+      const { fps, transferTime } = current.gameLink.sample();
+      const delay = transferTime === undefined ? '' : ' · Respuesta del cable ' + Math.round(transferTime) + ' ms';
+      performanceStatus('Emulación ' + Math.round(fps) + ' FPS' + delay);
+    }
     if (current.shared) {
       if (current.host && !current.gameLink && current.pipe.readyState === 'open') {
         try { current.pipe.send(INVITE); }

@@ -33,7 +33,7 @@ async function loadFactory() {
   return factory;
 }
 
-export async function openEmulator({ canvas, rom, audio, buttons, reportError }) {
+export async function openEmulator({ canvas, rom, audio, buttons, reportError, onFrame }) {
   const createModule = await loadFactory();
   const core = await createModule({ locateFile: name => '/engine/' + name });
   assertEngineInterface(core);
@@ -86,6 +86,7 @@ export async function openEmulator({ canvas, rom, audio, buttons, reportError })
     const ptr = run('video_ptr');
     image.data.set(core.HEAPU8.subarray(ptr, ptr + image.data.length));
     context.putImageData(image, 0, 0);
+    onFrame?.();
   }
 
   function playAudio() {
@@ -119,12 +120,12 @@ export async function openEmulator({ canvas, rom, audio, buttons, reportError })
       lastFrame = time;
       let drew = false;
       if (cable) {
-        run('set_keys', buttons());
+        const current = cable;
+        run('set_keys', buttons() | current.clock.bufferedButtons());
         try {
-          if (cable.ready && backlog >= duration) cable.clock.tick();
-          cable.clock.render();
-        } catch (error) { cable.fail(error); }
-        draw();
+          if (current.ready && backlog >= duration) current.clock.tick();
+          if (current.clock.render()) draw();
+        } catch (error) { current.fail(error); }
         playAudio();
         backlog %= duration;
         frameId = requestAnimationFrame(tick);
@@ -160,6 +161,8 @@ export async function openEmulator({ canvas, rom, audio, buttons, reportError })
 
   return {
     supportsCable: typeof core._pokelink_sio_advance === 'function',
+    queuePress(mask) { cable?.clock.queuePress(mask); },
+    clearPresses() { cable?.clock.clearPresses(); },
     connectCable(role, send, fail) {
       if (closed || cable) throw new Error('El emulador ya tiene un cable conectado.');
       const connection = { clock: openCableClock(core, role, send), ready: role === 'JOIN', fail };
@@ -168,9 +171,10 @@ export async function openEmulator({ canvas, rom, audio, buttons, reportError })
       clearAudio();
       return {
         ready() { if (cable === connection) connection.ready = true; },
+        sample: () => connection.clock.sample(),
         receive(bytes) {
           if (cable !== connection) return;
-          run('set_keys', buttons());
+          run('set_keys', buttons() | connection.clock.bufferedButtons());
           connection.clock.receive(bytes);
         },
         close() {

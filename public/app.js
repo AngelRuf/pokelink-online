@@ -38,9 +38,11 @@ const video = configureVideo({
 });
 const cable = configureCable({
   button: $('connect-cable'), status: message => setStatus('cable-status', message),
+  performanceStatus: message => setStatus('cable-performance', message),
   getGame: () => !paused && !operating ? game : null,
   getVideoPipes: video.getCablePipes,
   onChange() {
+    video.setCableActive(cable.active);
     if (cable.active) {
       if (speed !== 1) {
         speed = 1;
@@ -74,6 +76,7 @@ function render() {
 function releaseInputs() {
   keyboard.clear();
   touch.clear();
+  game?.clearPresses();
   document.querySelectorAll('#touch .held').forEach(button => button.classList.remove('held'));
 }
 function inputMask() {
@@ -94,7 +97,11 @@ function inputMask() {
   if ((mask & 192) === 192) mask &= ~192;
   return mask;
 }
+function showActionKeys() {
+  $('action-keys').textContent = 'A = ' + controls.a.replace(/^Key/, '') + ' · B = ' + controls.b.replace(/^Key/, '');
+}
 function showBindings() {
+  showActionKeys();
   $('bindings').replaceChildren(...Object.entries(controls).map(([key, code]) => {
     const button = document.createElement('button');
     button.className = 'button secondary';
@@ -182,6 +189,7 @@ async function start() {
     }
     core = await openEmulator({
       canvas: $('screen'), rom: rom.bytes, audio, buttons: inputMask,
+      onFrame: () => $('screen').dispatchEvent(new Event('consoleframe')),
       reportError: () => {
         paused = true;
         releaseInputs();
@@ -376,6 +384,10 @@ window.addEventListener('keydown', event => {
              !event.ctrlKey && !event.altKey && !event.metaKey && Object.values(controls).includes(event.code)) {
     event.preventDefault();
     keyboard.add(event.code);
+    if (!event.repeat) {
+      const key = Object.keys(controls).find(name => controls[name] === event.code);
+      if (key === 'a' || key === 'b') game.queuePress(masks[key]);
+    }
   }
 });
 window.addEventListener('keyup', event => keyboard.delete(event.code));
@@ -393,6 +405,7 @@ for (const button of document.querySelectorAll('[data-key]')) {
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
     touch.set(event.pointerId, button.dataset.key);
+    if (button.dataset.key === 'a' || button.dataset.key === 'b') game.queuePress(masks[button.dataset.key]);
     button.classList.add('held');
   };
   const release = event => {
@@ -407,6 +420,7 @@ try {
   const saved = JSON.parse(localStorage.getItem('pokelink-controls') ?? '{}');
   for (const key of Object.keys(defaults)) if (typeof saved[key] === 'string') controls[key] = saved[key];
 } catch { /* Default controls remain usable. */ }
+showActionKeys();
 drawLandscape($('landscape'));
 void refreshSaves();
 render();

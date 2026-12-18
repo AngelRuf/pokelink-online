@@ -20,6 +20,12 @@ export function openCableClock(core, role, send) {
   let closed = false;
   let remoteClock = 0;
   let lastClockSent = 0;
+  let nextFrameDue = false;
+  let renderedFrame = -1;
+  let transferTime;
+  let sampleClock = clock();
+  let sampleTime = performance.now();
+  const pressedUntil = new Map();
 
   function emit(kind, time, word = 0, baud = 0) {
     const bytes = new ArrayBuffer(MESSAGE_BYTES);
@@ -47,6 +53,13 @@ export function openCableClock(core, role, send) {
     }
   }
 
+  function advanceDueFrame() {
+    if (!nextFrameDue || pendingAt !== null || ((target - clock()) | 0) > 0) return;
+    nextFrameDue = false;
+    target = (target + FRAME) >>> 0;
+    advanceHost();
+  }
+
   function receive(bytes) {
     if (closed) return;
     if (!(bytes instanceof ArrayBuffer) || bytes.byteLength !== MESSAGE_BYTES) throw new Error('Paquete del cable GBA inválido.');
@@ -63,8 +76,11 @@ export function openCableClock(core, role, send) {
         throw new Error('El emulador rechazó la respuesta del cable GBA.');
       }
       serial = (serial + 1) >>> 0;
+      const roundTrip = performance.now() - pendingAt;
+      transferTime = transferTime === undefined ? roundTrip : transferTime + (roundTrip - transferTime) / 8;
       pendingAt = null;
       advanceHost();
+      advanceDueFrame();
       return;
     }
     if ((kind !== CLOCK && kind !== TRANSFER) || (time - remoteClock >>> 0) > FRAME + CLOCK_SLACK) {
@@ -87,15 +103,43 @@ export function openCableClock(core, role, send) {
     receive,
     tick() {
       if (closed || !host) return;
+      // Remember a frame that became due while the cable was busy. A reply
+      // can start it immediately, with at most one missed frame carried over.
+      nextFrameDue = true;
       if (pendingAt !== null) {
         if (performance.now() - pendingAt > 20_000) throw new Error('El otro emulador dejó de responder. Sal de COOP antes de conectar de nuevo.');
         return;
       }
-      // Cap accumulated work when a transfer spans multiple display frames.
-      if (((target - clock()) | 0) <= 0) target = (target + FRAME) >>> 0;
-      advanceHost();
+      advanceDueFrame();
     },
-    render() { if (!closed) native('render')(); },
+    render() {
+      const frame = Math.floor(clock() / FRAME);
+      if (closed || frame === renderedFrame) return false;
+      renderedFrame = frame;
+      native('render')();
+      return true;
+    },
+    sample() {
+      const now = performance.now();
+      const current = clock();
+      const fps = (current - sampleClock >>> 0) * 1000 / (FRAME * Math.max(1, now - sampleTime));
+      sampleClock = current;
+      sampleTime = now;
+      return { fps, transferTime };
+    },
+    queuePress(mask) {
+      pressedUntil.set(mask, (clock() + FRAME * 2) >>> 0);
+    },
+    bufferedButtons() {
+      let buttons = 0;
+      const current = clock();
+      for (const [mask, until] of pressedUntil) {
+        if (((until - current) | 0) > 0) buttons |= mask;
+        else pressedUntil.delete(mask);
+      }
+      return buttons;
+    },
+    clearPresses() { pressedUntil.clear(); },
     close() {
       if (closed) return;
       closed = true;

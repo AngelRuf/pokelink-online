@@ -18,22 +18,32 @@ function captureConsole(canvas) {
   const stream = output.captureStream(VIDEO_FPS);
   let frameId;
   let nextFrame = 0;
+  let dirty = false;
+  const markDirty = () => { dirty = true; };
+  canvas.addEventListener('consoleframe', markDirty);
   function tick(time) {
-    if (time >= nextFrame) {
+    if (dirty && time >= nextFrame) {
+      dirty = false;
       draw();
       nextFrame = Math.max(nextFrame + 1000 / VIDEO_FPS, time);
     }
     frameId = requestAnimationFrame(tick);
   }
   frameId = requestAnimationFrame(tick);
-  return { stream, stop: () => cancelAnimationFrame(frameId) };
+  return {
+    stream,
+    stop() {
+      cancelAnimationFrame(frameId);
+      canvas.removeEventListener('consoleframe', markDirty);
+    },
+  };
 }
 
-async function tuneVideo(sender) {
+async function tuneVideo(sender, cableActive) {
   try {
     const parameters = sender.getParameters();
     if (!parameters.encodings?.length) return;
-    parameters.encodings[0].maxBitrate = 2_000_000;
+    parameters.encodings[0].maxBitrate = cableActive ? 900_000 : 2_000_000;
     parameters.encodings[0].maxFramerate = VIDEO_FPS;
     parameters.degradationPreference = 'maintain-framerate';
     await sender.setParameters(parameters);
@@ -73,6 +83,7 @@ export function configureVideo({ canvas, remote, frame, placeholder, share, view
   let follow = false;
   let reopenUntil = 0;
   let dismissedOffer;
+  let cableActive = false;
 
   const close = connection => {
     if (!connection) return;
@@ -138,6 +149,7 @@ export function configureVideo({ canvas, remote, frame, placeholder, share, view
     pc.onconnectionstatechange = () => {
       if (!active()) return;
       if (pc.connectionState === 'connected') {
+        if (connection.rtpSender) void tuneVideo(connection.rtpSender, cableActive);
         clearTimeout(connection.timer);
         status(outbound ? 'Compartiendo tu consola en vivo.' : 'Viendo la consola de tu compañero en vivo.');
       } else if (pc.connectionState === 'failed') failed();
@@ -181,9 +193,9 @@ export function configureVideo({ canvas, remote, frame, placeholder, share, view
       connection.fail = watch(pc, connection, true);
       const [track] = connection.stream.getVideoTracks();
       track.contentHint = 'motion';
-      const rtpSender = pc.addTrack(track, connection.stream);
+      const rtpSender = connection.rtpSender = pc.addTrack(track, connection.stream);
       await pc.setLocalDescription(await pc.createOffer());
-      await tuneVideo(rtpSender);
+      await tuneVideo(rtpSender, cableActive);
       await waitForIce(pc, connection.abort.signal);
       if (sender !== connection) return;
       connection.published = connection.channel.send({
@@ -355,6 +367,11 @@ export function configureVideo({ canvas, remote, frame, placeholder, share, view
   };
   return {
     update, refresh, stop,
+    setCableActive(active) {
+      if (active === cableActive) return;
+      cableActive = active;
+      if (sender?.rtpSender) void tuneVideo(sender.rtpSender, active);
+    },
     getCablePipes() {
       return [sender?.cablePipe, receiver?.cablePipe].filter(pipe => pipe?.readyState === 'open');
     },

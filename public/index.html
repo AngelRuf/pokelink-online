@@ -34,7 +34,7 @@
         <div class="section-head"><div><h2 id="juego-heading">Tu consola</h2><p>La ROM y la partida se leen en tu dispositivo.</p></div><span id="engine-indicator" class="tag">Comprobando motor</span></div>
         <div id="screens" class="screens">
           <section class="screen-pane" aria-labelledby="local-screen-label">
-            <h3 id="local-screen-label">Tu pantalla</h3>
+            <h3 id="local-screen-label">Tu pantalla <span id="action-keys" class="action-keys">A = Z · B = X</span></h3>
             <div id="stage" class="stage" tabindex="-1">
               <div id="placeholder"><img src="/icon.svg" alt="" width="52" height="52"><strong id="stage-title">Carga un juego para empezar</strong><span>Archivos .gba de hasta 32 MiB</span></div>
               <canvas id="screen" width="240" height="160" aria-label="Pantalla del juego" hidden></canvas>
@@ -96,6 +96,7 @@
         <aside class="notice"><strong>Cooperativo de Quetzal</strong><p>Conecten el cable desde el mapa y esperen a que ambos vean «Cable conectado». Luego elijan COOP → 2J. El anfitrión pulsa A y el invitado espera.</p>
           <button id="connect-cable" class="button secondary" type="button" hidden>Conectar cable GBA</button>
           <p id="cable-status" class="status" role="status"></p>
+          <p id="cable-performance" class="status"></p>
         </aside>
       </section>
     </div>
